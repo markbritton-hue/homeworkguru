@@ -215,17 +215,6 @@ function LandingPage() {
       />
       <div className="max-w-5xl mx-auto">
 
-        {/* Top bar */}
-        <div className="flex justify-end mb-4">
-          <button
-            onClick={() => setShowPrivacy(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all hover:-translate-y-0.5"
-            style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.35)", color: "#93c5fd", cursor: "pointer" }}
-          >
-            🔒 Privacy
-          </button>
-        </div>
-
         {/* Hero */}
         <div className="text-center mb-16">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -265,6 +254,13 @@ function LandingPage() {
               Sign in
             </Link>
           </p>
+          <button
+            onClick={() => setShowPrivacy(true)}
+            className="mt-5 flex items-center gap-2 px-6 py-3 rounded-full text-sm font-bold transition-all hover:-translate-y-0.5 mx-auto"
+            style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.4)", color: "#93c5fd", boxShadow: "0 4px 16px rgba(96,165,250,0.15)" }}
+          >
+            🔒 Privacy Statement — How we protect your data
+          </button>
         </div>
 
         {/* Features grid */}
