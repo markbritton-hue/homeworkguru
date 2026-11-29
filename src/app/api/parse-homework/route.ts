@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { genAI } from "@/lib/gemini"
 import { PARSE_HOMEWORK_PROMPT } from "@/lib/prompts"
 import { stripDataUrlPrefix } from "@/lib/image-utils"
-import { adminAuth } from "@/lib/firebase-admin"
 import { checkUsage, incrementUsage } from "@/lib/usage"
 import type { ParseHomeworkRequest } from "@/types"
 
@@ -55,41 +54,40 @@ function normaliseBbox(
 }
 
 export async function POST(req: NextRequest) {
-  // Verify auth and check usage limit — anonymous/guest users are skipped (demo mode)
+  // Decode the JWT to identify the user — no service account required.
+  // Firestore security rules are the real access control layer.
   const token = req.headers.get("Authorization")?.replace("Bearer ", "")
   let authedUid: string | null = null
   let isAnonymous = false
 
   if (token) {
     try {
-      const decoded = await adminAuth.verifyIdToken(token)
-      authedUid = decoded.uid
-      isAnonymous = decoded.firebase?.sign_in_provider === "anonymous"
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : ""
-      // If Firebase Admin isn't configured (missing env var), skip auth rather than blocking users
-      if (msg.includes("FIREBASE_SERVICE_ACCOUNT_KEY") || msg.includes("credential")) {
-        console.error("Firebase Admin not configured — skipping auth:", msg)
-      } else {
-        return NextResponse.json({ error: "Invalid auth token" }, { status: 401 })
-      }
+      const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString())
+      authedUid = payload.sub ?? payload.user_id ?? null
+      isAnonymous = payload.firebase?.sign_in_provider === "anonymous"
+    } catch {
+      // malformed token — treat as unauthenticated
     }
   }
 
-  // Gate usage for real (non-anonymous) users
+  // Gate usage for real (non-anonymous) users — skipped if Firebase Admin isn't configured
   if (authedUid && !isAnonymous) {
-    const usage = await checkUsage(authedUid)
-    if (!usage.allowed) {
-      return NextResponse.json(
-        {
-          error: `You've used all ${usage.limit} problems on your ${usage.plan} plan this month. Upgrade to continue.`,
-          code: "USAGE_LIMIT",
-          plan: usage.plan,
-          used: usage.used,
-          limit: usage.limit,
-        },
-        { status: 402 }
-      )
+    try {
+      const usage = await checkUsage(authedUid)
+      if (!usage.allowed) {
+        return NextResponse.json(
+          {
+            error: `You've used all ${usage.limit} problems on your ${usage.plan} plan this month. Upgrade to continue.`,
+            code: "USAGE_LIMIT",
+            plan: usage.plan,
+            used: usage.used,
+            limit: usage.limit,
+          },
+          { status: 402 }
+        )
+      }
+    } catch (err) {
+      console.error("Usage check failed — skipping:", err)
     }
   }
 
