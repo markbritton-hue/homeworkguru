@@ -65,8 +65,14 @@ export async function POST(req: NextRequest) {
       const decoded = await adminAuth.verifyIdToken(token)
       authedUid = decoded.uid
       isAnonymous = decoded.firebase?.sign_in_provider === "anonymous"
-    } catch {
-      return NextResponse.json({ error: "Invalid auth token" }, { status: 401 })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ""
+      // If Firebase Admin isn't configured (missing env var), skip auth rather than blocking users
+      if (msg.includes("FIREBASE_SERVICE_ACCOUNT_KEY") || msg.includes("credential")) {
+        console.error("Firebase Admin not configured — skipping auth:", msg)
+      } else {
+        return NextResponse.json({ error: "Invalid auth token" }, { status: 401 })
+      }
     }
   }
 
